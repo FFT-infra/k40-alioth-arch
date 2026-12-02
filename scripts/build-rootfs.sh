@@ -31,11 +31,16 @@ PKGS=(
   dosfstools
   e2fsprogs
   grub-efi-arm64-bin
+  grub-common
+  apt
+  apt-utils
+  systemd-timesyncd
+  systemd-zram-generator
+  rfkill
   openssh-server
   network-manager
   wpasupplicant
   bluez
-  rmtfs
   protection-domain-mapper
   tqftpserv
   qrtr-tools
@@ -150,7 +155,12 @@ echo "becc4cff" > "$G/strings/0x409/serialnumber"
 echo "Xiaomi" > "$G/strings/0x409/manufacturer"
 echo "Redmi K40 Linux NCM" > "$G/strings/0x409/product"
 echo "NCM" > "$G/configs/c.1/strings/0x409/configuration"
+echo 1 > "$G/os_desc/use"
+echo 0xcd > "$G/os_desc/b_vendor_code"
+echo "MSFT100" > "$G/os_desc/qw_sign"
+echo "WINNCM" > "$G/functions/ncm.usb0/os_desc/interface.ncm/compatible_id"
 ln -sf "$G/functions/ncm.usb0" "$G/configs/c.1/"
+ln -sf "$G/configs/c.1" "$G/os_desc/"
 UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)
 if [ -n "$UDC" ]; then
   echo "$UDC" > "$G/UDC" || true
@@ -199,13 +209,71 @@ echo "${TARGET_USER}:${TARGET_PASS}" | chpasswd
 echo "${TARGET_USER} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/90-${TARGET_USER}"
 chmod 440 "/etc/sudoers.d/90-${TARGET_USER}"
 
-for svc in ssh ssh.socket NetworkManager systemd-resolved gdm3 qrtr-ns pd-mapper tqftpserv rmtfs k40-usb-gadget; do
+for svc in ssh ssh.socket NetworkManager systemd-resolved systemd-timesyncd gdm3 qrtr-ns pd-mapper tqftpserv k40-usb-gadget; do
   systemctl enable "$svc" 2>/dev/null || true
 done
 ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 
-# Clean broken build/source symlinks/dirs from unpacked modules artifact before depmod
+# Use 8-bpc XR24 linear scanout (avoid XR30/UBWC DSI FIFO underflow on 8-bpc panel)
+mkdir -p /usr/share/drirc.d /etc/dconf/profile /etc/dconf/db/local.d /etc/initramfs-tools/hooks
+cat > /usr/share/drirc.d/99-k40-msm.conf <<'DRI'
+<?xml version="1.0" standalone="yes"?>
+<driconf>
+    <device driver="msm">
+        <application name="All Apps">
+            <option name="allow_rgb10_configs" value="false" />
+        </application>
+    </device>
+</driconf>
+DRI
+echo 'FD_MESA_DEBUG=noubwc' >> /etc/environment
+
+# Configure zram swap and disable OLED panel auto-blank/suspend
+cat > /etc/systemd/zram-generator.conf <<'ZRAM'
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+ZRAM
+
+cat > /etc/dconf/profile/user <<'DCONF_PROF'
+user-db:user
+system-db:local
+DCONF_PROF
+
+cat > /etc/dconf/db/local.d/00-k40-power <<'DCONF_PWR'
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+idle-activation-enabled=false
+
+[org/gnome/settings-daemon/plugins/power]
+idle-dim=false
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'
+power-button-action='interactive'
+DCONF_PWR
+dconf update || true
+systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target 2>/dev/null || true
+
+# Ensure local Xiaomi Adreno zap firmware gets bundled whenever update-initramfs runs
+cat > /etc/initramfs-tools/hooks/k40-gpu-fw <<'GPUHOOK'
+#!/bin/sh
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+mkdir -p "${DESTDIR}/lib/firmware/qcom/sm8250/xiaomi/alioth"
+if [ -f /usr/lib/firmware/qcom/sm8250/xiaomi/alioth/a650_zap.mbn ]; then
+  cp -a /usr/lib/firmware/qcom/sm8250/xiaomi/alioth/a650_zap.mbn "${DESTDIR}/lib/firmware/qcom/sm8250/xiaomi/alioth/"
+fi
+GPUHOOK
+chmod +x /etc/initramfs-tools/hooks/k40-gpu-fw
+
+# Clean broken build/source dirs and normalize ownership before depmod
 rm -rf "/lib/modules/$KVER/build" "/lib/modules/$KVER/source"
+chown -R 0:0 "/lib/modules/$KVER"
 mkdir -p /etc/initramfs-tools/conf.d
 echo "COMPRESS=gzip" > /etc/initramfs-tools/conf.d/99-compress.conf
 
