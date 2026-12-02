@@ -19,6 +19,7 @@ mkdir -p "$ROOTFS" "$ESP/EFI/BOOT" "$ESP/dtbs" "$DIST_DIR"
 PKGS=(
   systemd
   systemd-sysv
+  systemd-resolved
   udev
   dbus
   dbus-user-session
@@ -198,7 +199,13 @@ echo "${TARGET_USER}:${TARGET_PASS}" | chpasswd
 echo "${TARGET_USER} ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/90-${TARGET_USER}"
 chmod 440 "/etc/sudoers.d/90-${TARGET_USER}"
 
-systemctl enable ssh NetworkManager gdm3 qrtr-ns pd-mapper tqftpserv rmtfs k40-usb-gadget || systemctl enable ssh NetworkManager gdm3 qrtr-ns pd-mapper tqftpserv rmtfs
+for svc in ssh ssh.socket NetworkManager systemd-resolved gdm3 qrtr-ns pd-mapper tqftpserv rmtfs k40-usb-gadget; do
+  systemctl enable "$svc" 2>/dev/null || true
+done
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+# Clean broken build/source symlinks from unpacked modules artifact before depmod
+rm -f "/lib/modules/$KVER/build" "/lib/modules/$KVER/source"
 
 # Include essential storage/display modules in initramfs (skip silently if built-in)
 cat >> /etc/initramfs-tools/modules <<'MODS'

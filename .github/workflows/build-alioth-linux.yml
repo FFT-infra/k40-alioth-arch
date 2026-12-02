@@ -18,13 +18,21 @@ on:
       password:
         description: "Default password (change after first login)"
         default: "k40"
+      reuse_kernel_run_id:
+        description: "Optional Run ID to reuse existing alioth-kernel artifact"
+        default: ""
       create_release:
         description: "Also publish artifacts to a GitHub Release"
         type: boolean
         default: false
 
+permissions:
+  actions: read
+  contents: write
+
 jobs:
   build-kernel:
+    if: ${{ inputs.reuse_kernel_run_id == '' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout CI scripts
@@ -56,23 +64,35 @@ jobs:
 
   build-rootfs:
     needs: build-kernel
-    runs-on: ubuntu-24.04
+    if: ${{ !cancelled() && (needs.build-kernel.result == 'success' || (needs.build-kernel.result == 'skipped' && inputs.reuse_kernel_run_id != '')) }}
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout CI scripts
         uses: actions/checkout@v4
 
-      - name: Download compiled kernel artifact
+      - name: Download compiled kernel artifact (current run)
+        if: ${{ inputs.reuse_kernel_run_id == '' }}
         uses: actions/download-artifact@v4
         with:
           name: alioth-kernel
           path: kernel-out
 
+      - name: Download compiled kernel artifact (reused run)
+        if: ${{ inputs.reuse_kernel_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: alioth-kernel
+          path: kernel-out
+          run-id: ${{ inputs.reuse_kernel_run_id }}
+          github-token: ${{ github.token }}
+
       - name: Install ARM64 rootfs bootstrap & EFI tools
         run: |
+          df -h
           sudo apt-get update
           sudo apt-get install -y \
-            mmdebstrap qemu-user-static binfmt-support arch-test \
-            grub-efi-arm64-bin dosfstools e2fsprogs pigz zstd xz-utils
+            mmdebstrap grub-efi-arm64-bin grub-common \
+            dosfstools e2fsprogs pigz zstd xz-utils
 
       - name: Build Ubuntu 24.04 ARM64 GNOME rootfs & ESP boot bundle
         env:
