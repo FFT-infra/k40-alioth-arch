@@ -1,11 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PATCH_DIR="$SCRIPT_DIR/../patches"
+
 SRC_DIR="${1:?kernel source dir required}"
 OUT_DIR="${2:?output dir required}"
 
 mkdir -p "$OUT_DIR"
 cd "$SRC_DIR"
+
+if [ -d "$PATCH_DIR" ]; then
+  shopt -s nullglob
+  for patch_file in "$PATCH_DIR"/*.patch; do
+    echo "Applying patch: $(basename "$patch_file")"
+    if git apply --check "$patch_file" 2>/dev/null; then
+      git apply "$patch_file"
+    elif git apply --reverse --check "$patch_file" 2>/dev/null; then
+      echo "Patch already applied: $(basename "$patch_file")"
+    else
+      echo "ERROR: failed to apply patch cleanly: $patch_file" >&2
+      exit 1
+    fi
+  done
+  shopt -u nullglob
+fi
 
 export ARCH=arm64
 export CROSS_COMPILE=aarch64-linux-gnu-

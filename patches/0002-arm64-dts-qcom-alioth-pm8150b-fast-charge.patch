@@ -1,0 +1,55 @@
+diff --git a/arch/arm64/boot/dts/qcom/pm8150b.dtsi b/arch/arm64/boot/dts/qcom/pm8150b.dtsi
+index 4e9778c35..a0600c3f8 100644
+--- a/arch/arm64/boot/dts/qcom/pm8150b.dtsi
++++ b/arch/arm64/boot/dts/qcom/pm8150b.dtsi
+@@ -121,8 +121,11 @@ pm8150b_charger: charger@1000 {
+ 					  "usbin-icl-change";
+ 
+ 			io-channels = <&pm8150b_adc 7>,
+-				      <&pm8150b_adc 8>;
+-			io-channel-names = "usb_in_i_uv", "usb_in_v_div_16";
++				      <&pm8150b_adc 8>,
++				      <&pm8150b_adc 9>;
++			io-channel-names = "usb_in_i_uv",
++					   "usb_in_v_div_16",
++					   "chg_temp";
+ 
+ 			status = "disabled";
+ 		};
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-xiaomi-alioth.dts b/arch/arm64/boot/dts/qcom/sm8250-xiaomi-alioth.dts
+index 4652c6241..e8c025861 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-xiaomi-alioth.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-xiaomi-alioth.dts
+@@ -54,6 +54,7 @@ battery: battery {
+ 		energy-full-design-microwatt-hours = <17500000>;
+ 		voltage-min-design-microvolt = <3400000>;
+ 		voltage-max-design-microvolt = <4460000>;
++		constant-charge-current-max-microamp = <3500000>;
+ 	};
+ 
+ 	gpio_keys: gpio-keys {
+@@ -976,7 +977,7 @@ connector {
+ 		try-power-role = "sink";
+ 		self-powered;
+ 
+-		op-sink-microwatt = <33000000>;
++		op-sink-microwatt = <18000000>;
+ 
+ 		source-pdos = <PDO_FIXED(5000, 3000,
+ 					  PDO_FIXED_DUAL_ROLE |
+@@ -987,6 +988,7 @@ PDO_FIXED_USB_COMM |
+ 					   PDO_FIXED_DUAL_ROLE |
+ 					   PDO_FIXED_USB_COMM |
+ 					   PDO_FIXED_DATA_SWAP)
++					   PDO_FIXED(9000, 3000, 0)
+ 					   PDO_VAR(5000, 9000, 3500)>;
+ 
+ 		ports {
+@@ -1020,6 +1022,7 @@ &pm8150b_fg {
+ &pm8150b_charger {
+ 	status = "okay";
+ 	monitored-battery = <&battery>;
++	power-supplies = <&pm8150b_typec>;
+ };
+ 
+ &pm8150l_flash {
