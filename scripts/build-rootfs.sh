@@ -204,8 +204,10 @@ for svc in ssh ssh.socket NetworkManager systemd-resolved gdm3 qrtr-ns pd-mapper
 done
 ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 
-# Clean broken build/source symlinks from unpacked modules artifact before depmod
-rm -f "/lib/modules/$KVER/build" "/lib/modules/$KVER/source"
+# Clean broken build/source symlinks/dirs from unpacked modules artifact before depmod
+rm -rf "/lib/modules/$KVER/build" "/lib/modules/$KVER/source"
+mkdir -p /etc/initramfs-tools/conf.d
+echo "COMPRESS=gzip" > /etc/initramfs-tools/conf.d/99-compress.conf
 
 # Include essential storage/display modules in initramfs (skip silently if built-in)
 cat >> /etc/initramfs-tools/modules <<'MODS'
