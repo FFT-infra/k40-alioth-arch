@@ -1,0 +1,105 @@
+name: Build Redmi K40 (alioth) Ubuntu 24.04 GNOME
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "Mainline Linux git repo URL"
+        default: "https://github.com/mainlining/linux.git"
+      kernel_branch:
+        description: "Kernel git branch"
+        default: "nikroks/alioth"
+      linux_part_uuid:
+        description: "ext4 UUID of sda37 (linux) partition"
+        default: "293363df-4eb1-4a0d-980a-610f9a6d8dfa"
+      username:
+        description: "Default Linux user"
+        default: "k40"
+      password:
+        description: "Default password (change after first login)"
+        default: "k40"
+      create_release:
+        description: "Also publish artifacts to a GitHub Release"
+        type: boolean
+        default: false
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout CI scripts
+        uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison flex libssl-dev libelf-dev dwarves cpio kmod \
+            gcc-aarch64-linux-gnu device-tree-compiler make git xz-utils zstd
+
+      - name: Clone mainline alioth kernel
+        run: |
+          git clone --depth=1 --branch "${{ inputs.kernel_branch || 'nikroks/alioth' }}" \
+            "${{ inputs.kernel_repo || 'https://github.com/mainlining/linux.git' }}" linux-src
+
+      - name: Build ARM64 kernel, DTB, and modules
+        run: |
+          sed -i 's/\r$//' scripts/*.sh
+          bash scripts/build-kernel.sh "$PWD/linux-src" "$PWD/kernel-out"
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alioth-kernel
+          path: kernel-out/
+          retention-days: 14
+
+  build-rootfs:
+    needs: build-kernel
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout CI scripts
+        uses: actions/checkout@v4
+
+      - name: Download compiled kernel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: alioth-kernel
+          path: kernel-out
+
+      - name: Install ARM64 rootfs bootstrap & EFI tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            mmdebstrap qemu-user-static binfmt-support arch-test \
+            grub-efi-arm64-bin dosfstools e2fsprogs pigz zstd xz-utils
+
+      - name: Build Ubuntu 24.04 ARM64 GNOME rootfs & ESP boot bundle
+        env:
+          LINUX_PART_UUID: ${{ inputs.linux_part_uuid || '293363df-4eb1-4a0d-980a-610f9a6d8dfa' }}
+          TARGET_USER: ${{ inputs.username || 'k40' }}
+          TARGET_PASS: ${{ inputs.password || 'k40' }}
+        run: |
+          sed -i 's/\r$//' scripts/*.sh
+          sudo -E bash scripts/build-rootfs.sh "$PWD/kernel-out" "$PWD/dist"
+
+      - name: Upload final rootfs & ESP boot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: alioth-ubuntu2404-gnome
+          path: |
+            dist/alioth-ubuntu2404-gnome-rootfs.ext4.gz
+            dist/alioth-esp-boot.tar.gz
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release (optional)
+        if: inputs.create_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: "Redmi K40 (alioth) Ubuntu 24.04 GNOME #${{ github.run_number }}"
+          files: |
+            dist/alioth-ubuntu2404-gnome-rootfs.ext4.gz
+            dist/alioth-esp-boot.tar.gz
+            dist/SHA256SUMS.txt
