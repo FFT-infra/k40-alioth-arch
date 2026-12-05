@@ -45,9 +45,9 @@ fi
   --enable DRM \
   --enable DRM_SIMPLEDRM \
   --enable DRM_MSM \
-  --enable DRM_PANEL_SAMSUNG_AMS667XX01 \
+  --module DRM_PANEL_SAMSUNG_AMS667XX01 \
   --enable BACKLIGHT_CLASS_DEVICE \
-  --enable TOUCHSCREEN_FT8756 \
+  --module TOUCHSCREEN_FT8756 \
   --enable CGROUPS \
   --enable CGROUP_CPUACCT \
   --enable CGROUP_DEVICE \
