@@ -84,10 +84,17 @@ CORE_PKGS=(
   mesa-utils
   pipewire
   pipewire-pulse
+  pipewire-jack
   wireplumber
   alsa-utils
   alsa-ucm-conf
-  gnome
+  gnome-shell
+  gnome-session
+  gnome-settings-daemon
+  gnome-keyring
+  gnome-backgrounds
+  xdg-desktop-portal-gnome
+  gvfs
   gdm
   nautilus
   gnome-terminal
@@ -122,6 +129,7 @@ pacman -S --needed --noconfirm "${CORE_PKGS[@]}"
 OPTIONAL_PKGS=(
   linux-firmware-qcom
   linux-firmware-atheros
+  noto-fonts
   noto-fonts-cjk
   noto-fonts-emoji
 )
