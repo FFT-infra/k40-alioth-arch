@@ -1,0 +1,68 @@
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+index c7cbda8..198b592 100644
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -176,6 +176,7 @@ struct msm_dsi_host {
+ 
+ 	bool registered;
+ 	bool power_on;
++	bool irq_enabled;
+ 	bool enabled;
+ 	int irq;
+ };
+@@ -1647,11 +1648,17 @@ static ssize_t dsi_host_transfer(struct mipi_dsi_host *host,
+ 	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+ 	int ret;
+ 
+-	if (!msg || !msm_host->power_on)
++	if (!msg)
+ 		return -EINVAL;
+ 
+ 	mutex_lock(&msm_host->cmd_mutex);
++	if (!msm_host->power_on || !msm_host->irq_enabled) {
++		ret = -EINVAL;
++		goto unlock_ret;
++	}
++
+ 	ret = msm_dsi_manager_cmd_xfer(msm_host->id, msg);
++unlock_ret:
+ 	mutex_unlock(&msm_host->cmd_mutex);
+ 
+ 	return ret;
+@@ -2293,14 +2300,20 @@ void msm_dsi_host_enable_irq(struct mipi_dsi_host *host)
+ {
+ 	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+ 
++	mutex_lock(&msm_host->cmd_mutex);
+ 	enable_irq(msm_host->irq);
++	msm_host->irq_enabled = true;
++	mutex_unlock(&msm_host->cmd_mutex);
+ }
+ 
+ void msm_dsi_host_disable_irq(struct mipi_dsi_host *host)
+ {
+ 	struct msm_dsi_host *msm_host = to_msm_dsi_host(host);
+ 
++	mutex_lock(&msm_host->cmd_mutex);
++	msm_host->irq_enabled = false;
+ 	disable_irq(msm_host->irq);
++	mutex_unlock(&msm_host->cmd_mutex);
+ }
+ 
+ int msm_dsi_host_enable(struct mipi_dsi_host *host)
+@@ -2425,6 +2438,7 @@ int msm_dsi_host_power_off(struct mipi_dsi_host *host)
+ 	const struct msm_dsi_cfg_handler *cfg_hnd = msm_host->cfg_hnd;
+ 
+ 	mutex_lock(&msm_host->dev_mutex);
++	mutex_lock(&msm_host->cmd_mutex);
+ 	if (!msm_host->power_on) {
+ 		DBG("dsi host already off");
+ 		goto unlock_ret;
+@@ -2447,6 +2461,7 @@ int msm_dsi_host_power_off(struct mipi_dsi_host *host)
+ 	msm_host->power_on = false;
+ 
+ unlock_ret:
++	mutex_unlock(&msm_host->cmd_mutex);
+ 	mutex_unlock(&msm_host->dev_mutex);
+ 	return 0;
+ }
