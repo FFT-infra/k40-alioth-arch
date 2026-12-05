@@ -29,7 +29,11 @@ fi
 export ARCH=arm64
 export CROSS_COMPILE=aarch64-linux-gnu-
 
-make defconfig sm8250.config
+if [ -f arch/arm64/configs/alioth_defconfig ]; then
+  make alioth_defconfig
+else
+  make defconfig sm8250.config
+fi
 
 # Ensure UEFI stub boot, built-in display/panel/simpledrm, USB NCM, systemd & container/Antigravity support
 ./scripts/config \
@@ -75,6 +79,9 @@ make defconfig sm8250.config
   --enable USB_CONFIGFS_RNDIS \
   --module ATH11K \
   --module ATH11K_PCI
+
+# aleph2 sched_ext requirements and desktop latency settings
+./scripts/kconfig/merge_config.sh -m -O . .config "$SCRIPT_DIR/../configs/alioth-ci.fragment"
 
 make olddefconfig
 make -j"$(nproc)" Image Image.gz dtbs modules

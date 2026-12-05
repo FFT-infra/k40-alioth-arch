@@ -5,10 +5,10 @@ on:
     inputs:
       kernel_repo:
         description: "Mainline Linux git repo URL"
-        default: "https://github.com/mainlining/linux.git"
+        default: "https://github.com/FFT-infra/linux-alioth.git"
       kernel_branch:
         description: "Kernel git branch"
-        default: "nikroks/alioth"
+        default: "alioth/v7.3"
       linux_part_uuid:
         description: "Optional ext4 UUID; generated when empty"
         default: ""
@@ -47,8 +47,8 @@ jobs:
 
       - name: Clone mainline alioth kernel
         run: |
-          git clone --depth=1 --branch "${{ inputs.kernel_branch || 'nikroks/alioth' }}" \
-            "${{ inputs.kernel_repo || 'https://github.com/mainlining/linux.git' }}" linux-src
+          git clone --depth=1 --branch "${{ inputs.kernel_branch || 'alioth/v7.3' }}" \
+            "${{ inputs.kernel_repo || 'https://github.com/FFT-infra/linux-alioth.git' }}" linux-src
 
       - name: Build ARM64 kernel, DTB, and modules
         run: |

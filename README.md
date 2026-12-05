@@ -2,6 +2,11 @@
 
 Builds a mainline Linux kernel, Arch Linux ARM rootfs, and ESP boot bundle for Xiaomi Redmi K40, POCO F3, and Mi 11X.
 
+The kernel comes from `FFT-infra/linux-alioth` branch `alioth/v7.3`. That branch
+carries the alioth device tree, display, touch and charger drivers on top of
+Linux 7.3.7. The CI fragment in `configs/alioth-ci.fragment` enables sched_ext
+and BTF for the aleph2 userspace scheduler.
+
 ## Build
 
 Run the `Build Redmi K40 (alioth) Arch Linux ARM GNOME` workflow.
