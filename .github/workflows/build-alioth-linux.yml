@@ -1,4 +1,4 @@
-name: Build Redmi K40 (alioth) Ubuntu 24.04 GNOME
+name: Build Redmi K40 (alioth) Arch Linux ARM GNOME
 
 on:
   workflow_dispatch:
@@ -10,8 +10,8 @@ on:
         description: "Kernel git branch"
         default: "nikroks/alioth"
       linux_part_uuid:
-        description: "ext4 UUID of sda37 (linux) partition"
-        default: "293363df-4eb1-4a0d-980a-610f9a6d8dfa"
+        description: "Optional ext4 UUID; generated when empty"
+        default: ""
       username:
         description: "Default Linux user"
         default: "k40"
@@ -86,30 +86,30 @@ jobs:
           run-id: ${{ inputs.reuse_kernel_run_id }}
           github-token: ${{ github.token }}
 
-      - name: Install ARM64 rootfs bootstrap & EFI tools
+      - name: Install ARM64 rootfs bootstrap & image tools
         run: |
           df -h
           sudo apt-get update
           sudo apt-get install -y \
-            mmdebstrap grub-efi-arm64-bin grub-common \
-            dosfstools e2fsprogs pigz zstd xz-utils
+            curl tar xz-utils zstd e2fsprogs dosfstools pigz
 
-      - name: Build Ubuntu 24.04 ARM64 GNOME rootfs & ESP boot bundle
+      - name: Build Arch Linux ARM GNOME rootfs & ESP boot bundle
         env:
-          LINUX_PART_UUID: ${{ inputs.linux_part_uuid || '293363df-4eb1-4a0d-980a-610f9a6d8dfa' }}
+          LINUX_PART_UUID: ${{ inputs.linux_part_uuid }}
           TARGET_USER: ${{ inputs.username || 'k40' }}
           TARGET_PASS: ${{ inputs.password || 'k40' }}
         run: |
           sed -i 's/\r$//' scripts/*.sh
-          sudo -E bash scripts/build-rootfs.sh "$PWD/kernel-out" "$PWD/dist"
+          sudo -E bash scripts/build-arch-rootfs.sh "$PWD/kernel-out" "$PWD/dist"
 
       - name: Upload final rootfs & ESP boot artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: alioth-ubuntu2404-gnome
+          name: alioth-arch-gnome
           path: |
-            dist/alioth-ubuntu2404-gnome-rootfs.ext4.gz
-            dist/alioth-esp-boot.tar.gz
+            dist/alioth-arch-gnome-rootfs.ext4.gz
+            dist/alioth-arch-esp-boot.tar.gz
+            dist/rootfs.uuid
             dist/SHA256SUMS.txt
           retention-days: 30
 
@@ -118,8 +118,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: "Redmi K40 (alioth) Ubuntu 24.04 GNOME #${{ github.run_number }}"
+          name: "Redmi K40 (alioth) Arch Linux ARM GNOME #${{ github.run_number }}"
           files: |
-            dist/alioth-ubuntu2404-gnome-rootfs.ext4.gz
-            dist/alioth-esp-boot.tar.gz
+            dist/alioth-arch-gnome-rootfs.ext4.gz
+            dist/alioth-arch-esp-boot.tar.gz
+            dist/rootfs.uuid
             dist/SHA256SUMS.txt
