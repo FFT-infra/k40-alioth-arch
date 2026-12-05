@@ -256,7 +256,7 @@ EOF
 echo 'FD_MESA_DEBUG=noubwc' >> /etc/environment
 
 cat > /etc/mkinitcpio.conf <<'EOF'
-MODULES=(ufs_qcom phy_qcom_qmp_ufs panel_samsung_ams667xx01 msm simpledrm)
+MODULES=(panel_samsung_ams667xx01)
 BINARIES=()
 FILES=()
 HOOKS=(base udev autodetect modconf block filesystems keyboard fsck)
