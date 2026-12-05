@@ -59,7 +59,9 @@ chroot "$ROOTFS" /usr/bin/env -i \
   /bin/bash -eux <<'CHROOT'
 pacman-key --init
 pacman-key --populate archlinuxarm || true
-pacman -Syu --noconfirm
+mkdir -p /var/cache/pacman/pkg
+sed -i 's/^CheckSpace/#CheckSpace/' /etc/pacman.conf
+pacman -Syu --noconfirm --disable-download-timeout
 
 CORE_PKGS=(
   base
